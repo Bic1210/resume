@@ -1,0 +1,1627 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+    <meta charset="UTF-8">
+    <title>简历编辑器</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: #0f0f0f;
+            color: #e2e2e2;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 12px;
+            height: 40px;
+            background: #161616;
+            border-bottom: 1px solid #2a2a2a;
+            flex-shrink: 0;
+        }
+
+        .toolbar h1 {
+            font-size: 12px;
+            font-weight: 500;
+            color: #888;
+            margin-right: 6px;
+            letter-spacing: 0.5px;
+        }
+
+        .toolbar-group {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .toolbar-sep {
+            width: 1px;
+            height: 18px;
+            background: #2a2a2a;
+            margin: 0 4px;
+        }
+
+        .btn {
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: 11.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: opacity 0.15s;
+            white-space: nowrap;
+        }
+        .btn:hover { opacity: 0.8; }
+
+        .btn-primary { background: #1a2035; color: #7aadff; border: 1px solid #2a3a5a; }
+        .btn-accent  { background: #2a1f4a; color: #a78bfa; border: 1px solid #4c3a8a; }
+        .btn-success { background: #1a2e1a; color: #6ee7b7; border: 1px solid #2a4a2a; }
+        .btn-danger  { background: #2e1a1a; color: #fca5a5; border: 1px solid #4a2a2a; }
+        .btn-warn    { background: #2e2a1a; color: #fcd34d; border: 1px solid #4a4020; }
+        .btn-icon    { background: transparent; color: #666; border: none; padding: 4px 6px; font-size: 14px; cursor: pointer; }
+        .btn-icon:hover { color: #aaa; opacity: 1; }
+
+        /* ── 模态框 ── */
+        .modal-overlay {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: #161616;
+            border: 1px solid #2a2a2a;
+            border-radius: 8px;
+            padding: 24px 28px;
+            min-width: 360px;
+            max-width: 480px;
+            box-shadow: 0 24px 80px rgba(0,0,0,0.8);
+        }
+        .modal h2 {
+            font-size: 13px;
+            font-weight: 600;
+            color: #e2e2e2;
+            margin-bottom: 18px;
+            letter-spacing: 0.2px;
+        }
+        .modal label {
+            display: block;
+            font-size: 10px;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            margin-bottom: 5px;
+            margin-top: 12px;
+        }
+        .modal label:first-of-type { margin-top: 0; }
+        .modal input {
+            width: 100%;
+            background: #0f0f0f;
+            color: #ccc;
+            border: 1px solid #2a2a2a;
+            border-radius: 4px;
+            padding: 7px 10px;
+            font-size: 12px;
+            outline: none;
+            box-sizing: border-box;
+        }
+        .modal input:focus { border-color: #7c5af0; }
+        .modal .modal-hint {
+            font-size: 10.5px;
+            color: #555;
+            margin-top: 6px;
+            line-height: 1.5;
+        }
+        .modal .modal-hint a { color: #7c5af0; text-decoration: none; }
+        .modal .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 22px;
+        }
+        .modal-progress {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            margin-top: 16px;
+            font-size: 12px;
+            color: #6ee7b7;
+        }
+        .modal-progress.show { display: flex; }
+        .spinner {
+            width: 16px; height: 16px;
+            border: 2px solid #2a2a2a;
+            border-top-color: #7c5af0;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            flex-shrink: 0;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .status { font-size: 11px; color: #666; }
+
+        .workspace {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .editor-pane {
+            width: 32%;
+            display: flex;
+            flex-direction: column;
+            border-right: 2px solid #2a2a2a;
+            min-width: 280px;
+        }
+
+        .pane-label {
+            font-size: 9.5px;
+            letter-spacing: 1.2px;
+            color: #555;
+            padding: 5px 12px;
+            background: #0f0f0f;
+            border-bottom: 1px solid #1e1e1e;
+            text-transform: uppercase;
+            flex-shrink: 0;
+        }
+
+        #code {
+            flex: 1;
+            background: #0d0d0d;
+            color: #d4d4d4;
+            border: none;
+            outline: none;
+            resize: none;
+            font-family: 'Cascadia Code', 'Consolas', monospace;
+            font-size: 12px;
+            line-height: 1.6;
+            padding: 16px;
+            tab-size: 4;
+            white-space: pre;
+            overflow-wrap: normal;
+            overflow-x: auto;
+            overflow-y: auto;
+        }
+
+        .divider {
+            width: 3px;
+            background: #1e1e1e;
+            cursor: col-resize;
+            flex-shrink: 0;
+            transition: background 0.15s;
+        }
+        .divider:hover, .divider.dragging { background: #7c5af0; }
+
+        .preview-pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .preview-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0 12px;
+            height: 40px;
+            background: #161616;
+            border-bottom: 1px solid #2a2a2a;
+            flex-shrink: 0;
+        }
+
+        .scale-label {
+            font-size: 9.5px;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-left: auto;
+        }
+
+        .scale-btns button {
+            background: #1e1e1e;
+            color: #666;
+            border: 1px solid #2a2a2a;
+            border-radius: 4px;
+            padding: 3px 8px;
+            font-size: 11px;
+            cursor: pointer;
+            margin-left: 3px;
+        }
+        .scale-btns button.active { background: #2a1f4a; color: #a78bfa; border-color: #4c3a8a; }
+        .scale-btns button:hover:not(.active) { background: #222; }
+
+        #preview-wrap {
+            flex: 1;
+            overflow: auto;
+            background: #111;
+            display: flex;
+            justify-content: center;
+            padding: 24px;
+        }
+
+        #preview-scaler {
+            transform-origin: top center;
+            flex-shrink: 0;
+        }
+
+        #preview {
+            border: none;
+            width: 794px;
+            height: 1123px;
+            background: white;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.5);
+            display: block;
+            overflow: hidden;
+        }
+
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 10px;
+            color: #6ee7b7;
+            font-weight: 500;
+        }
+        .live-dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: #6ee7b7;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* ── 可视化编辑面板 ── */
+        .visual-pane {
+            width: 28%;
+            min-width: 200px;
+            display: flex;
+            flex-direction: column;
+            border-right: 2px solid #2a2a2a;
+            background: #0f0f0f;
+            flex-shrink: 0;
+        }
+
+        .ve-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+
+        .ve-row {
+            background: #161616;
+            border: 1px solid #1e1e1e;
+            border-radius: 4px;
+            padding: 7px 9px;
+            margin-bottom: 4px;
+        }
+
+        .ve-label {
+            font-size: 8.5px;
+            color: #444;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 3px;
+        }
+
+        .ve-text {
+            width: 100%;
+            background: #0f0f0f;
+            color: #ccc;
+            border: 1px solid #252525;
+            border-radius: 3px;
+            padding: 4px 6px;
+            font-size: 11px;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            resize: vertical;
+            min-height: 28px;
+            line-height: 1.4;
+            outline: none;
+            box-sizing: border-box;
+            display: block;
+        }
+        .ve-text:focus { border-color: #7c5af0; }
+
+        .ve-controls {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 4px;
+        }
+
+        .ve-size-select {
+            background: #0f0f0f;
+            color: #888;
+            border: 1px solid #252525;
+            border-radius: 3px;
+            font-size: 10px;
+            padding: 2px 4px;
+            cursor: pointer;
+            flex: 1;
+            outline: none;
+        }
+        .ve-size-select:focus { border-color: #7c5af0; }
+
+        .ve-bold-btn {
+            background: #1e1e1e;
+            color: #888;
+            border: 1px solid #2a2a2a;
+            border-radius: 3px;
+            font-family: serif;
+            font-size: 12px;
+            padding: 1px 7px;
+            cursor: pointer;
+        }
+        .ve-bold-btn.on { background: #2a1f4a; color: #a78bfa; border-color: #4c3a8a; }
+        .ve-bold-btn:hover:not(.on) { background: #252525; }
+
+        /* ── 照片上传 ── */
+        .ve-photo-box {
+            border: 1.5px dashed #2a2a2a;
+            border-radius: 4px;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            margin-bottom: 8px;
+            color: #444;
+            font-size: 10px;
+        }
+        .ve-photo-box:hover { border-color: #7c5af0; color: #a78bfa; }
+        .ve-photo-preview {
+            width: 60px;
+            height: 75px;
+            object-fit: cover;
+            border-radius: 3px;
+            display: block;
+            margin: 0 auto 6px;
+        }
+
+        /* ── modal checkbox row ── */
+        .modal-checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 14px;
+            font-size: 11px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+
+<div class="toolbar">
+    <h1>Resume Editor</h1>
+    <span class="toolbar-sep"></span>
+    <span class="live-badge"><span class="live-dot"></span>Live</span>
+    <span class="status" id="status">Ready</span>
+    <span class="toolbar-sep"></span>
+    <div class="toolbar-group">
+        <button class="btn btn-warn" onclick="resetCode()" title="重置">↺ 重置</button>
+        <button class="btn btn-accent" onclick="saveFile()" title="保存">↓ 保存</button>
+    </div>
+    <span class="toolbar-sep"></span>
+    <div class="toolbar-group">
+        <button class="btn btn-success" onclick="showPDFModal()" title="导出PDF">⬇ PDF</button>
+        <button class="btn btn-primary" onclick="openPreview()" title="新标签预览">⬡ 预览</button>
+    </div>
+    <span class="toolbar-sep"></span>
+    <div class="toolbar-group">
+        <button class="btn btn-danger" onclick="handleVercelPush()" title="推送到Vercel" id="pushBtn">▲ 发布</button>
+        <button class="btn btn-icon" onclick="showVercelModal()" title="配置GitHub">⚙</button>
+    </div>
+</div>
+
+<div class="workspace">
+    <div class="visual-pane" id="visualPane">
+        <div class="pane-label">可视化编辑</div>
+        <div class="ve-content" id="veContent"><div class="ve-row"><div class="ve-label">姓名</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">联系方式</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">副标题信息</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">章节标题</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">章节标题</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">章节标题</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">章节标题</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">章节标题</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">条目名称</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">条目名称</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">条目名称</div><textarea class="ve-text" rows="2"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">条目名称</div><textarea class="ve-text" rows="2"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">条目名称</div><textarea class="ve-text" rows="2"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">条目名称</div><textarea class="ve-text" rows="2"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">条目名称</div><textarea class="ve-text" rows="2"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">条目名称</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">条目名称</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">日期</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">日期</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">日期</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">日期</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">日期</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">日期</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">日期</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">日期</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">日期</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">要点</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">段落</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">奖项文字</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">奖项文字</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">奖项文字</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">技能标签</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">技能标签</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">技能标签</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">技能标签</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">技能内容</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">技能内容</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">技能内容</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div><div class="ve-row"><div class="ve-label">技能内容</div><textarea class="ve-text" rows="1"></textarea><div class="ve-controls"><select class="ve-size-select"><option value="">字号（默认）</option><option value="8px">8px</option><option value="9px">9px</option><option value="10px">10px</option><option value="10.5px">10.5px</option><option value="11px">11px</option><option value="12px">12px</option><option value="13px">13px</option><option value="14px">14px</option><option value="16px">16px</option><option value="18px">18px</option><option value="20px">20px</option><option value="24px">24px</option><option value="26px">26px</option></select><button class="ve-bold-btn">B</button></div></div></div>
+    </div>
+    <div class="divider" id="divider2"></div>
+
+    <div class="editor-pane" id="editorPane">
+        <div class="pane-label">HTML 源码</div>
+        <textarea id="code" spellcheck="false"></textarea>
+    </div>
+
+    <div class="divider" id="divider"></div>
+
+    <div class="preview-pane">
+        <div class="preview-toolbar">
+            <div class="pane-label" style="border:none;background:transparent;padding:0;">预览</div>
+            <span class="scale-label">缩放</span>
+            <div class="scale-btns">
+                <button onclick="setScale(0.45)" id="s45">45%</button>
+                <button onclick="setScale(0.6)" id="s60" class="active">60%</button>
+                <button onclick="setScale(0.75)" id="s75">75%</button>
+                <button onclick="setScale(1)" id="s100">100%</button>
+            </div>
+        </div>
+        <div id="preview-wrap">
+            <div id="preview-scaler" style="transform: scale(0.6); height: 765.6px;">
+                <iframe id="preview" scrolling="no" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;zh-CN&quot;&gt;
+&lt;head&gt;
+    &lt;meta charset=&quot;UTF-8&quot;&gt;
+    &lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+    &lt;title&gt;简历 - 阿依比可·宽尼西白克&lt;/title&gt;
+    &lt;style&gt;
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;700;900&amp;display=swap');
+
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .resume-page {
+            width: 210mm;
+            min-height: 297mm;
+            background: #ffffff;
+            padding: 13mm 18mm;
+            margin: 0 auto;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .name {
+            font-size: 26px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            margin-bottom: 7px;
+            color: #1a1a1a;
+            text-transform: uppercase;
+        }
+
+        .contact-info {
+            font-size: 11px;
+            color: #4a5568;
+            margin-bottom: 5px;
+        }
+
+        .sub-info {
+            font-size: 10px;
+            color: #718096;
+            letter-spacing: 0.5px;
+        }
+
+        .section-title {
+            font-size: 13px;
+            font-weight: 900;
+            color: #1a202c;
+            display: flex;
+            align-items: center;
+            margin-top: 15px;
+            margin-bottom: 8px;
+            border-bottom: 1.5px solid #edf2f7;
+            padding-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 2px;
+        }
+
+        .item-name {
+            font-size: 12px;
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        .item-sub {
+            font-size: 11px;
+            font-weight: 400;
+            color: #718096;
+        }
+
+        .item-date {
+            font-size: 10px;
+            color: #a0aec0;
+            font-weight: 500;
+            white-space: nowrap;
+            margin-left: 8px;
+        }
+
+        .bullet-list {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 7px 0;
+        }
+
+        .bullet-list li {
+            position: relative;
+            padding-left: 14px;
+            font-size: 10.5px;
+            color: #4a5568;
+            line-height: 1.55;
+            margin-bottom: 2px;
+        }
+
+        .bullet-list li::before {
+            content: &quot;•&quot;;
+            position: absolute;
+            left: 0;
+            color: #3182ce;
+        }
+
+        .tag {
+            font-size: 8.5px;
+            background: #ebf8ff;
+            color: #2b6cb0;
+            padding: 1px 5px;
+            border-radius: 3px;
+            margin-left: 5px;
+            font-weight: 600;
+            vertical-align: middle;
+        }
+
+        .tag-green { background: #f0fff4; color: #276749; }
+        .tag-purple { background: #faf5ff; color: #6b46c1; }
+        .tag-orange { background: #fffaf0; color: #c05621; }
+
+        .skill-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px 20px;
+        }
+
+        .skill-item { margin-bottom: 4px; }
+
+        .skill-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 2px;
+        }
+
+        .skill-values {
+            font-size: 10px;
+            color: #718096;
+            line-height: 1.5;
+        }
+
+        .award-banner {
+            background: #f7fafc;
+            padding: 7px 12px;
+            border-radius: 4px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-top: 6px;
+        }
+
+        .award-text {
+            font-size: 10px;
+            color: #2d3748;
+            font-weight: 600;
+        }
+
+        b { color: #2d3748; }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .resume-page {
+                box-shadow: none;
+                margin: 0;
+                width: 210mm;
+                padding: 10mm 15mm;
+            }
+        }
+    &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;resume-page&quot;&gt;
+
+    &lt;div class=&quot;header&quot;&gt;
+        &lt;div style=&quot;display:flex; align-items:flex-start; gap:16px;&quot;&gt;
+            &lt;div style=&quot;flex:1; text-align:center;&quot;&gt;
+                &lt;div class=&quot;name&quot;&gt;阿依比可·宽尼西白克&lt;/div&gt;
+                &lt;div class=&quot;contact-info&quot;&gt;
+                    (+86) 166-0189-6058 &amp;nbsp;|&amp;nbsp; aybk03@outlook.com &amp;nbsp;|&amp;nbsp; 上海交通大学 (SJTU) &amp;nbsp;|&amp;nbsp; GitHub: aybike
+                &lt;/div&gt;
+                &lt;div class=&quot;sub-info&quot;&gt;
+                    工业设计 · 2027届本科 &amp;nbsp;|&amp;nbsp; AI应用开发 · 全栈工程 · 交互设计 跨学科背景
+                &lt;/div&gt;
+            &lt;/div&gt;
+            &lt;img class=&quot;resume-photo&quot; src=&quot;&quot; style=&quot;width:70px;height:88px;border-radius:3px;object-fit:cover;flex-shrink:0;display:none;&quot; /&gt;
+        &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;section&gt;
+        &lt;div class=&quot;section-title&quot;&gt;教育背景&lt;/div&gt;
+        &lt;div class=&quot;item-header&quot;&gt;
+            &lt;span class=&quot;item-name&quot;&gt;上海交通大学 (SJTU) &lt;span class=&quot;item-sub&quot;&gt;| 工业设计 本科&lt;/span&gt;&lt;/span&gt;
+            &lt;span class=&quot;item-date&quot;&gt;2022.09 – 至今&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;ul class=&quot;bullet-list&quot;&gt;
+            &lt;li&gt;核心课程：设计心理学、信息架构、产品调研与设计、Python编程、人机交互。&lt;/li&gt;
+        &lt;/ul&gt;
+        &lt;div class=&quot;item-header&quot;&gt;
+            &lt;span class=&quot;item-name&quot;&gt;新加坡科技设计大学 (SUTD) &lt;span class=&quot;item-sub&quot;&gt;| 交换生&lt;/span&gt;&lt;/span&gt;
+            &lt;span class=&quot;item-date&quot;&gt;2025.09 – 2026.01&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;ul class=&quot;bullet-list&quot;&gt;
+            &lt;li&gt;全英文跨文化学术协作；在陈笃生医院完成医疗系统实地调研与原型开发。&lt;/li&gt;
+            &lt;li&gt;参加新加坡2025 Hackathon，48小时内完成从痛点定义到完整原型的极速迭代交付。&lt;/li&gt;
+        &lt;/ul&gt;
+    &lt;/section&gt;
+
+    &lt;section&gt;
+        &lt;div class=&quot;section-title&quot;&gt;核心项目经历&lt;/div&gt;
+
+        &lt;div class=&quot;item-header&quot;&gt;
+            &lt;span class=&quot;item-name&quot;&gt;
+                心立方 (MindCube)：大模型驱动的 CBT 辅助全栈应用
+                &lt;span class=&quot;tag&quot;&gt;全栈 / AI&lt;/span&gt;&lt;span class=&quot;tag tag-green&quot;&gt;语音交互&lt;/span&gt;
+            &lt;/span&gt;
+            &lt;span class=&quot;item-date&quot;&gt;2025.09 – 至今&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;ul class=&quot;bullet-list&quot;&gt;
+            &lt;li&gt;&lt;b&gt;Multi-Agent 编排：&lt;/b&gt;构建 6 个专用 Agent 集群覆盖 CBT 完整干预流程（情绪识别 / 认知重构 / 危机预警），通过 Prompt Engineering 精细调优，约束 LLM 在临床框架内执行结构化任务。&lt;/li&gt;
+            &lt;li&gt;&lt;b&gt;全栈链路：&lt;/b&gt;Figma → React 精准还原；FastAPI + WebSocket 实现多 Agent 并发调度下的低延迟实时响应；设计原创「情绪同步率」算法将 AI 干预效果转化为可量化临床指标。&lt;/li&gt;
+        &lt;/ul&gt;
+
+        &lt;div class=&quot;item-header&quot;&gt;
+            &lt;span class=&quot;item-name&quot;&gt;
+                数据科学课程知识图谱 · 教辅智能体
+                &lt;span class=&quot;tag&quot;&gt;LLM 评测&lt;/span&gt;&lt;span class=&quot;tag tag-green&quot;&gt;Prompt 工程&lt;/span&gt;&lt;span class=&quot;tag tag-purple&quot;&gt;知识图谱&lt;/span&gt;
+            &lt;/span&gt;
+            &lt;span class=&quot;item-date&quot;&gt;2026.03 – 至今（导师项目）&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;ul class=&quot;bullet-list&quot;&gt;
+            &lt;li&gt;&lt;b&gt;LLM 评测：&lt;/b&gt;DSE-Rubric 四维评分体系，OpenRouter 接入 13 个模型跑 288 条测试用例，Claude + GPT-4o 双评分器，Promptfoo 在线对比看板，输出模型选优报告。&lt;/li&gt;
+            &lt;li&gt;&lt;b&gt;Prompt 工程：&lt;/b&gt;设计知识抽取 Prompt 迭代优化，对 25 本书批量抽取知识点，处理跨书重复实体归并，输出节点+关系结构化 JSON。&lt;/li&gt;
+            &lt;li&gt;&lt;b&gt;系统搭建：&lt;/b&gt;Neo4j + FastAPI + React/Cytoscape.js，打通书籍上传→语料库→知识图谱→教师审核完整 pipeline。&lt;/li&gt;
+        &lt;/ul&gt;
+
+        &lt;div class=&quot;item-header&quot;&gt;
+            &lt;span class=&quot;item-name&quot;&gt;
+                ZKredit：隐私保护信用评估系统
+                &lt;span class=&quot;tag&quot;&gt;黑客松 · 48h&lt;/span&gt;
+            &lt;/span&gt;
+            &lt;span class=&quot;item-date&quot;&gt;2025.11（新加坡 Hackathon）&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;ul class=&quot;bullet-list&quot;&gt;
+            &lt;li&gt;零知识证明（Noir）+ Hedera 区块链 + Groq AI 信用决策；三 Agent 协作架构（Worker / Credit / Remittance），Next.js 前端 + Node.js 后端，48 小时完整交付。&lt;/li&gt;
+        &lt;/ul&gt;
+
+        &lt;div class=&quot;item-header&quot;&gt;
+            &lt;span class=&quot;item-name&quot;&gt;
+                JawDrop：鼻饲管置入实时视觉引导系统
+                &lt;span class=&quot;tag&quot;&gt;医疗科技&lt;/span&gt;
+            &lt;/span&gt;
+            &lt;span class=&quot;item-date&quot;&gt;2025.09 – 2025.12&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;ul class=&quot;bullet-list&quot;&gt;
+            &lt;li&gt;React 移动端 App 实现实时数据可视化与警报交互；打通可视化护口器硬件与 App 通信，解决临床护理盲区，于新加坡陈笃生医院完成实地验证。&lt;/li&gt;
+        &lt;/ul&gt;
+    &lt;/section&gt;
+
+    &lt;section&gt;
+        &lt;div class=&quot;section-title&quot;&gt;实践与研究&lt;/div&gt;
+
+        &lt;div class=&quot;item-header&quot;&gt;
+            &lt;span class=&quot;item-name&quot;&gt;
+                Lizo · AI 治愈系陪伴机器人
+                &lt;span class=&quot;tag tag-purple&quot;&gt;语音交互&lt;/span&gt;&lt;span class=&quot;tag tag-orange&quot;&gt;硬件 / IoT&lt;/span&gt;&lt;span class=&quot;tag&quot;&gt;PRP 项目&lt;/span&gt;
+            &lt;/span&gt;
+            &lt;span class=&quot;item-date&quot;&gt;2025.12 – 至今&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;ul class=&quot;bullet-list&quot;&gt;
+            &lt;li&gt;&lt;b&gt;语音交互链路：&lt;/b&gt;树莓派4B 运行 Python 后端，实现「Whisper 语音识别 → LLM 对话 → edge-tts 语音合成」端到端完整链路。&lt;/li&gt;
+            &lt;li&gt;&lt;b&gt;双核架构：&lt;/b&gt;树莓派（AI 大脑）+ Arduino（硬件控制）串口通信联动，Python 后端五模块分层设计，TypeScript/React 前端 Web 控制面板。&lt;/li&gt;
+            &lt;li&gt;&lt;b&gt;情绪记忆：&lt;/b&gt;SQLite 跨会话记录情绪状态，每日自动生成 AI 陪伴日记，Flask API 对外提供数据服务。&lt;/li&gt;
+        &lt;/ul&gt;
+
+        &lt;div class=&quot;item-header&quot;&gt;
+            &lt;span class=&quot;item-name&quot;&gt;上海交大 PRP 大学生参与研究计划 &lt;span class=&quot;item-sub&quot;&gt;| 研究助理&lt;/span&gt;&lt;/span&gt;
+            &lt;span class=&quot;item-date&quot;&gt;2024.03 – 2024.12&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;ul class=&quot;bullet-list&quot;&gt;
+            &lt;li&gt;固化废弃土力学性能研究；Python 数据统计分析与实验方案优化。&lt;/li&gt;
+        &lt;/ul&gt;
+
+        &lt;div class=&quot;item-header&quot;&gt;
+            &lt;span class=&quot;item-name&quot;&gt;上海交大学生活动中心健身房 &lt;span class=&quot;item-sub&quot;&gt;| 运营负责人&lt;/span&gt;&lt;/span&gt;
+            &lt;span class=&quot;item-date&quot;&gt;2024.09 – 至今&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;ul class=&quot;bullet-list&quot;&gt;
+            &lt;li&gt;负责场馆日常管理与品牌招募宣传，提升学生参与度与社群活跃度。&lt;/li&gt;
+        &lt;/ul&gt;
+    &lt;/section&gt;
+
+    &lt;section&gt;
+        &lt;div class=&quot;section-title&quot;&gt;技能&lt;/div&gt;
+        &lt;div class=&quot;skill-grid&quot;&gt;
+            &lt;div class=&quot;skill-item&quot;&gt;
+                &lt;div class=&quot;skill-label&quot;&gt;AI / 大模型&lt;/div&gt;
+                &lt;div class=&quot;skill-values&quot;&gt;LLM API 集成、Multi-Agent 编排、Prompt Engineering、RAG、OpenRouter、LLM-as-a-Judge 评测、Harness 评测框架&lt;/div&gt;
+            &lt;/div&gt;
+            &lt;div class=&quot;skill-item&quot;&gt;
+                &lt;div class=&quot;skill-label&quot;&gt;前端 / 全栈&lt;/div&gt;
+                &lt;div class=&quot;skill-values&quot;&gt;React.js、TypeScript、Next.js、FastAPI、Flask、WebSocket、SQLite、Node.js、微信小程序&lt;/div&gt;
+            &lt;/div&gt;
+            &lt;div class=&quot;skill-item&quot;&gt;
+                &lt;div class=&quot;skill-label&quot;&gt;硬件 / 语音&lt;/div&gt;
+                &lt;div class=&quot;skill-values&quot;&gt;树莓派4B、Arduino、串口通信、Whisper 语音识别、edge-tts 语音合成、IoT 原型开发&lt;/div&gt;
+            &lt;/div&gt;
+            &lt;div class=&quot;skill-item&quot;&gt;
+                &lt;div class=&quot;skill-label&quot;&gt;设计工具 / 其他&lt;/div&gt;
+                &lt;div class=&quot;skill-values&quot;&gt;Figma、Rhino、KeyShot、Unity、Neo4j、Supabase、Promptfoo、飞书 OpenClaw（重度用户）、Hermas、Git&lt;/div&gt;
+            &lt;/div&gt;
+        &lt;/div&gt;
+        &lt;div class=&quot;award-banner&quot;&gt;
+            &lt;span class=&quot;award-text&quot;&gt;🏆 全国大学生数学建模竞赛（三等奖）&lt;/span&gt;
+            &lt;span class=&quot;award-text&quot;&gt;🏆 EOVS 高校产品策略竞赛（三等奖）&lt;/span&gt;
+            &lt;span class=&quot;award-text&quot;&gt;🌏 CET-6 | 全英文学术协作 | X / Discord / Reddit 海外运营视野&lt;/span&gt;
+        &lt;/div&gt;
+    &lt;/section&gt;
+
+    &lt;section&gt;
+        &lt;div class=&quot;section-title&quot;&gt;个人总结&lt;/div&gt;
+        &lt;p style=&quot;font-size: 10.5px; color: #718096; line-height: 1.6; font-style: italic; margin-top: 4px;&quot;&gt;
+            工业设计背景 + AI 工程实践的跨学科组合。独立完成从产品定义、交互设计到前后端全栈开发的完整链路；具备 Multi-Agent 编排、语音交互系统、LLM 评测体系的真实项目经验。熟练使用飞书 OpenClaw 与 Hermas，日常重度参与 AI 工具生态。相信设计的价值在于让技术真正服务于人。
+        &lt;/p&gt;
+    &lt;/section&gt;
+
+&lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;" style="height: 1276px;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ── 简历初始内容（内嵌，无需 fetch）──
+const INITIAL = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简历 - 阿依比可·宽尼西白克</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;700;900&display=swap');
+
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .resume-page {
+            width: 210mm;
+            min-height: 297mm;
+            background: #ffffff;
+            padding: 13mm 18mm;
+            margin: 0 auto;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .name {
+            font-size: 26px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            margin-bottom: 7px;
+            color: #1a1a1a;
+            text-transform: uppercase;
+        }
+
+        .contact-info {
+            font-size: 11px;
+            color: #4a5568;
+            margin-bottom: 5px;
+        }
+
+        .sub-info {
+            font-size: 10px;
+            color: #718096;
+            letter-spacing: 0.5px;
+        }
+
+        .section-title {
+            font-size: 13px;
+            font-weight: 900;
+            color: #1a202c;
+            display: flex;
+            align-items: center;
+            margin-top: 15px;
+            margin-bottom: 8px;
+            border-bottom: 1.5px solid #edf2f7;
+            padding-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 2px;
+        }
+
+        .item-name {
+            font-size: 12px;
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        .item-sub {
+            font-size: 11px;
+            font-weight: 400;
+            color: #718096;
+        }
+
+        .item-date {
+            font-size: 10px;
+            color: #a0aec0;
+            font-weight: 500;
+            white-space: nowrap;
+            margin-left: 8px;
+        }
+
+        .bullet-list {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 7px 0;
+        }
+
+        .bullet-list li {
+            position: relative;
+            padding-left: 14px;
+            font-size: 10.5px;
+            color: #4a5568;
+            line-height: 1.55;
+            margin-bottom: 2px;
+        }
+
+        .bullet-list li::before {
+            content: "•";
+            position: absolute;
+            left: 0;
+            color: #3182ce;
+        }
+
+        .tag {
+            font-size: 8.5px;
+            background: #ebf8ff;
+            color: #2b6cb0;
+            padding: 1px 5px;
+            border-radius: 3px;
+            margin-left: 5px;
+            font-weight: 600;
+            vertical-align: middle;
+        }
+
+        .tag-green { background: #f0fff4; color: #276749; }
+        .tag-purple { background: #faf5ff; color: #6b46c1; }
+        .tag-orange { background: #fffaf0; color: #c05621; }
+
+        .skill-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px 20px;
+        }
+
+        .skill-item { margin-bottom: 4px; }
+
+        .skill-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 2px;
+        }
+
+        .skill-values {
+            font-size: 10px;
+            color: #718096;
+            line-height: 1.5;
+        }
+
+        .award-banner {
+            background: #f7fafc;
+            padding: 7px 12px;
+            border-radius: 4px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-top: 6px;
+        }
+
+        .award-text {
+            font-size: 10px;
+            color: #2d3748;
+            font-weight: 600;
+        }
+
+        b { color: #2d3748; }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .resume-page {
+                box-shadow: none;
+                margin: 0;
+                width: 210mm;
+                padding: 10mm 15mm;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="resume-page">
+
+    <div class="header">
+        <div style="display:flex; align-items:flex-start; gap:16px;">
+            <div style="flex:1; text-align:center;">
+                <div class="name">阿依比可·宽尼西白克</div>
+                <div class="contact-info">
+                    (+86) 166-0189-6058 &nbsp;|&nbsp; aybk03@outlook.com &nbsp;|&nbsp; 上海交通大学 (SJTU) &nbsp;|&nbsp; GitHub: aybike
+                </div>
+                <div class="sub-info">
+                    工业设计 · 2027届本科 &nbsp;|&nbsp; AI应用开发 · 全栈工程 · 交互设计 跨学科背景
+                </div>
+            </div>
+            <img class="resume-photo" src="" style="width:70px;height:88px;border-radius:3px;object-fit:cover;flex-shrink:0;display:none;" />
+        </div>
+    </div>
+
+    <section>
+        <div class="section-title">教育背景</div>
+        <div class="item-header">
+            <span class="item-name">上海交通大学 (SJTU) <span class="item-sub">| 工业设计 本科</span></span>
+            <span class="item-date">2022.09 – 至今</span>
+        </div>
+        <ul class="bullet-list">
+            <li>核心课程：设计心理学、信息架构、产品调研与设计、Python编程、人机交互。</li>
+        </ul>
+        <div class="item-header">
+            <span class="item-name">新加坡科技设计大学 (SUTD) <span class="item-sub">| 交换生</span></span>
+            <span class="item-date">2025.09 – 2026.01</span>
+        </div>
+        <ul class="bullet-list">
+            <li>全英文跨文化学术协作；在陈笃生医院完成医疗系统实地调研与原型开发。</li>
+            <li>参加新加坡2025 Hackathon，48小时内完成从痛点定义到完整原型的极速迭代交付。</li>
+        </ul>
+    </section>
+
+    <section>
+        <div class="section-title">核心项目经历</div>
+
+        <div class="item-header">
+            <span class="item-name">
+                心立方 (MindCube)：大模型驱动的 CBT 辅助全栈应用
+                <span class="tag">全栈 / AI</span><span class="tag tag-green">语音交互</span>
+            </span>
+            <span class="item-date">2025.09 – 至今</span>
+        </div>
+        <ul class="bullet-list">
+            <li><b>Multi-Agent 编排：</b>构建 6 个专用 Agent 集群覆盖 CBT 完整干预流程（情绪识别 / 认知重构 / 危机预警），通过 Prompt Engineering 精细调优，约束 LLM 在临床框架内执行结构化任务。</li>
+            <li><b>全栈链路：</b>Figma → React 精准还原；FastAPI + WebSocket 实现多 Agent 并发调度下的低延迟实时响应；设计原创「情绪同步率」算法将 AI 干预效果转化为可量化临床指标。</li>
+        </ul>
+
+        <div class="item-header">
+            <span class="item-name">
+                数据科学课程知识图谱 · 教辅智能体
+                <span class="tag">LLM 评测</span><span class="tag tag-green">Prompt 工程</span><span class="tag tag-purple">知识图谱</span>
+            </span>
+            <span class="item-date">2026.03 – 至今（导师项目）</span>
+        </div>
+        <ul class="bullet-list">
+            <li><b>LLM 评测：</b>DSE-Rubric 四维评分体系，OpenRouter 接入 13 个模型跑 288 条测试用例，Claude + GPT-4o 双评分器，Promptfoo 在线对比看板，输出模型选优报告。</li>
+            <li><b>Prompt 工程：</b>设计知识抽取 Prompt 迭代优化，对 25 本书批量抽取知识点，处理跨书重复实体归并，输出节点+关系结构化 JSON。</li>
+            <li><b>系统搭建：</b>Neo4j + FastAPI + React/Cytoscape.js，打通书籍上传→语料库→知识图谱→教师审核完整 pipeline。</li>
+        </ul>
+
+        <div class="item-header">
+            <span class="item-name">
+                ZKredit：隐私保护信用评估系统
+                <span class="tag">黑客松 · 48h</span>
+            </span>
+            <span class="item-date">2025.11（新加坡 Hackathon）</span>
+        </div>
+        <ul class="bullet-list">
+            <li>零知识证明（Noir）+ Hedera 区块链 + Groq AI 信用决策；三 Agent 协作架构（Worker / Credit / Remittance），Next.js 前端 + Node.js 后端，48 小时完整交付。</li>
+        </ul>
+
+        <div class="item-header">
+            <span class="item-name">
+                JawDrop：鼻饲管置入实时视觉引导系统
+                <span class="tag">医疗科技</span>
+            </span>
+            <span class="item-date">2025.09 – 2025.12</span>
+        </div>
+        <ul class="bullet-list">
+            <li>React 移动端 App 实现实时数据可视化与警报交互；打通可视化护口器硬件与 App 通信，解决临床护理盲区，于新加坡陈笃生医院完成实地验证。</li>
+        </ul>
+    </section>
+
+    <section>
+        <div class="section-title">实践与研究</div>
+
+        <div class="item-header">
+            <span class="item-name">
+                Lizo · AI 治愈系陪伴机器人
+                <span class="tag tag-purple">语音交互</span><span class="tag tag-orange">硬件 / IoT</span><span class="tag">PRP 项目</span>
+            </span>
+            <span class="item-date">2025.12 – 至今</span>
+        </div>
+        <ul class="bullet-list">
+            <li><b>语音交互链路：</b>树莓派4B 运行 Python 后端，实现「Whisper 语音识别 → LLM 对话 → edge-tts 语音合成」端到端完整链路。</li>
+            <li><b>双核架构：</b>树莓派（AI 大脑）+ Arduino（硬件控制）串口通信联动，Python 后端五模块分层设计，TypeScript/React 前端 Web 控制面板。</li>
+            <li><b>情绪记忆：</b>SQLite 跨会话记录情绪状态，每日自动生成 AI 陪伴日记，Flask API 对外提供数据服务。</li>
+        </ul>
+
+        <div class="item-header">
+            <span class="item-name">上海交大 PRP 大学生参与研究计划 <span class="item-sub">| 研究助理</span></span>
+            <span class="item-date">2024.03 – 2024.12</span>
+        </div>
+        <ul class="bullet-list">
+            <li>固化废弃土力学性能研究；Python 数据统计分析与实验方案优化。</li>
+        </ul>
+
+        <div class="item-header">
+            <span class="item-name">上海交大学生活动中心健身房 <span class="item-sub">| 运营负责人</span></span>
+            <span class="item-date">2024.09 – 至今</span>
+        </div>
+        <ul class="bullet-list">
+            <li>负责场馆日常管理与品牌招募宣传，提升学生参与度与社群活跃度。</li>
+        </ul>
+    </section>
+
+    <section>
+        <div class="section-title">技能</div>
+        <div class="skill-grid">
+            <div class="skill-item">
+                <div class="skill-label">AI / 大模型</div>
+                <div class="skill-values">LLM API 集成、Multi-Agent 编排、Prompt Engineering、RAG、OpenRouter、LLM-as-a-Judge 评测、Harness 评测框架</div>
+            </div>
+            <div class="skill-item">
+                <div class="skill-label">前端 / 全栈</div>
+                <div class="skill-values">React.js、TypeScript、Next.js、FastAPI、Flask、WebSocket、SQLite、Node.js、微信小程序</div>
+            </div>
+            <div class="skill-item">
+                <div class="skill-label">硬件 / 语音</div>
+                <div class="skill-values">树莓派4B、Arduino、串口通信、Whisper 语音识别、edge-tts 语音合成、IoT 原型开发</div>
+            </div>
+            <div class="skill-item">
+                <div class="skill-label">设计工具 / 其他</div>
+                <div class="skill-values">Figma、Rhino、KeyShot、Unity、Neo4j、Supabase、Promptfoo、飞书 OpenClaw（重度用户）、Hermas、Git</div>
+            </div>
+        </div>
+        <div class="award-banner">
+            <span class="award-text">🏆 全国大学生数学建模竞赛（三等奖）</span>
+            <span class="award-text">🏆 EOVS 高校产品策略竞赛（三等奖）</span>
+            <span class="award-text">🌏 CET-6 | 全英文学术协作 | X / Discord / Reddit 海外运营视野</span>
+        </div>
+    </section>
+
+    <section>
+        <div class="section-title">个人总结</div>
+        <p style="font-size: 10.5px; color: #718096; line-height: 1.6; font-style: italic; margin-top: 4px;">
+            工业设计背景 + AI 工程实践的跨学科组合。独立完成从产品定义、交互设计到前后端全栈开发的完整链路；具备 Multi-Agent 编排、语音交互系统、LLM 评测体系的真实项目经验。熟练使用飞书 OpenClaw 与 Hermas，日常重度参与 AI 工具生态。相信设计的价值在于让技术真正服务于人。
+        </p>
+    </section>
+
+</div>
+</body>
+</html>`;
+
+// ── 状态 ──
+let savedCode = INITIAL;
+let debounceTimer = null;
+let currentScale = 0.6;
+
+// ── 可视化编辑器状态（必须在 buildVE 调用前声明）──
+let workingDoc = null;
+let veIgnoreUpdate = false;
+
+const VE_TARGETS = [
+    { sel: '.name',           label: '姓名' },
+    { sel: '.contact-info',   label: '联系方式' },
+    { sel: '.sub-info',       label: '副标题信息' },
+    { sel: '.section-title',  label: '章节标题' },
+    { sel: '.item-name',      label: '条目名称' },
+    { sel: '.item-date',      label: '日期' },
+    { sel: '.bullet-list li', label: '要点' },
+    { sel: 'p',               label: '段落' },
+    { sel: '.award-text',     label: '奖项文字' },
+    { sel: '.skill-label',    label: '技能标签' },
+    { sel: '.skill-values',   label: '技能内容' },
+];
+
+// ── 初始化（优先读取本地保存的内容）──
+const textarea = document.getElementById('code');
+textarea.value = localStorage.getItem('resumeCode') || INITIAL;
+
+// ── 实时预览（防抖 250ms）──
+textarea.addEventListener('input', () => {
+    if (veIgnoreUpdate) return;
+    clearTimeout(debounceTimer);
+    setStatus('编辑中…');
+    debounceTimer = setTimeout(() => {
+        updatePreview();
+        setStatus('预览已更新 ✓');
+    }, 250);
+});
+
+// Tab 键支持
+textarea.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+        e.preventDefault();
+        const s = textarea.selectionStart;
+        const end = textarea.selectionEnd;
+        textarea.value = textarea.value.slice(0, s) + '    ' + textarea.value.slice(end);
+        textarea.selectionStart = textarea.selectionEnd = s + 4;
+    }
+});
+
+function updatePreview() {
+    const iframe = document.getElementById('preview');
+    iframe.srcdoc = textarea.value;
+    iframe.onload = () => {
+        try {
+            const h = iframe.contentDocument.documentElement.scrollHeight;
+            if (h > 0) {
+                iframe.style.height = h + 'px';
+                setScale(currentScale);
+            }
+        } catch(e) {}
+    };
+    if (!veIgnoreUpdate) buildVE();
+}
+
+function buildVE() {
+    workingDoc = new DOMParser().parseFromString(textarea.value, 'text/html');
+    const container = document.getElementById('veContent');
+    container.innerHTML = '';
+    VE_TARGETS.forEach(({ sel, label }) => {
+        workingDoc.querySelectorAll(sel).forEach(el => {
+            container.appendChild(makeVERow(el, label));
+        });
+    });
+}
+
+function makeVERow(el, label) {
+    const row = document.createElement('div');
+    row.className = 've-row';
+
+    const lbl = document.createElement('div');
+    lbl.className = 've-label';
+    lbl.textContent = label;
+
+    const input = document.createElement('textarea');
+    input.className = 've-text';
+    input.value = el.innerHTML.trim();
+    input.rows = Math.min(8, Math.max(1, (input.value.match(/\n/g) || []).length + 1));
+
+    const controls = document.createElement('div');
+    controls.className = 've-controls';
+
+    const sizeSelect = document.createElement('select');
+    sizeSelect.className = 've-size-select';
+    ['', '8px','9px','10px','10.5px','11px','12px','13px','14px','16px','18px','20px','24px','26px'].forEach(sz => {
+        const opt = document.createElement('option');
+        opt.value = sz;
+        opt.textContent = sz || '字号（默认）';
+        if (el.style.fontSize === sz) opt.selected = true;
+        sizeSelect.appendChild(opt);
+    });
+
+    const boldBtn = document.createElement('button');
+    boldBtn.className = 've-bold-btn';
+    boldBtn.textContent = 'B';
+    const fw = el.style.fontWeight;
+    if (fw === 'bold' || fw === '700' || fw === '900') boldBtn.classList.add('on');
+
+    input.addEventListener('input', () => {
+        el.innerHTML = input.value;
+        syncVE();
+    });
+    sizeSelect.addEventListener('change', () => {
+        el.style.fontSize = sizeSelect.value;
+        syncVE();
+    });
+    boldBtn.addEventListener('click', () => {
+        const on = boldBtn.classList.toggle('on');
+        el.style.fontWeight = on ? '700' : '400';
+        syncVE();
+    });
+
+    controls.appendChild(sizeSelect);
+    controls.appendChild(boldBtn);
+    row.appendChild(lbl);
+    row.appendChild(input);
+    row.appendChild(controls);
+    return row;
+}
+
+function syncVE() {
+    veIgnoreUpdate = true;
+    textarea.value = '<!DOCTYPE html>\n' + workingDoc.documentElement.outerHTML;
+    localStorage.setItem('resumeCode', textarea.value);
+    const iframe = document.getElementById('preview');
+    iframe.srcdoc = textarea.value;
+    iframe.onload = () => {
+        try {
+            const h = iframe.contentDocument.documentElement.scrollHeight;
+            if (h > 0) { iframe.style.height = h + 'px'; setScale(currentScale); }
+        } catch(e) {}
+    };
+    setStatus('已更新 ✓');
+    setTimeout(() => { veIgnoreUpdate = false; }, 400);
+}
+
+// ── 照片上传 ──
+document.getElementById('photoInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+        const base64 = ev.target.result;
+        localStorage.setItem('resumePhoto', base64);
+        applyPhoto(base64);
+    };
+    reader.readAsDataURL(file);
+});
+
+function applyPhoto(base64) {
+    if (!workingDoc) return;
+    const photo = workingDoc.querySelector('.resume-photo');
+    if (!photo) return;
+    photo.src = base64;
+    photo.style.display = 'block';
+    // Update VE photo preview
+    const prev = document.getElementById('vePhotoPreview');
+    const hint = document.getElementById('photoBoxHint');
+    if (prev) { prev.src = base64; prev.style.display = 'block'; }
+    if (hint) hint.style.display = 'none';
+    syncVE();
+}
+
+// On init, restore saved photo
+const savedPhoto = localStorage.getItem('resumePhoto');
+if (savedPhoto) {
+    setTimeout(() => applyPhoto(savedPhoto), 100);
+}
+
+// ── 启动 ──
+updatePreview();
+
+// ── 缩放 ──
+const scaleMap = { 0.45: 's45', 0.6: 's60', 0.75: 's75', 1: 's100' };
+function setScale(s) {
+    currentScale = s;
+    const scaler = document.getElementById('preview-scaler');
+    const iframe = document.getElementById('preview');
+    scaler.style.transform = `scale(${s})`;
+    // 收缩时折叠占位高度，避免大空白
+    scaler.style.height = (iframe.offsetHeight * s) + 'px';
+    Object.values(scaleMap).forEach(id => document.getElementById(id).classList.remove('active'));
+    if (scaleMap[s]) document.getElementById(scaleMap[s]).classList.add('active');
+}
+
+// ── 重置 ──
+function resetCode() {
+    if (confirm('重置为初始版本？')) {
+        textarea.value = savedCode;
+        updatePreview();
+        setStatus('已重置');
+    }
+}
+
+// ── 保存（下载 index.html）──
+function saveFile() {
+    const code = textarea.value;
+    // 同时保存到 localStorage（刷新不丢失）
+    localStorage.setItem('resumeCode', code);
+    savedCode = code;
+    const blob = new Blob([code], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'index.html';
+    a.click();
+    setStatus('已下载并本地保存 ✓');
+}
+
+// ── 新标签预览 ──
+function openPreview() {
+    const blob = new Blob([textarea.value], { type: 'text/html;charset=utf-8' });
+    window.open(URL.createObjectURL(blob), '_blank');
+}
+
+// ── PDF 模态框 ──
+function showPDFModal() { document.getElementById('pdfModal').classList.add('show'); }
+function closePDFModal() {
+    document.getElementById('pdfModal').classList.remove('show');
+    document.getElementById('pdfProgress').classList.remove('show');
+    document.getElementById('pdfConfirmBtn').disabled = false;
+}
+
+async function doExportPDF() {
+    const filename = document.getElementById('pdfFilename').value.trim() || '简历.pdf';
+    const progress = document.getElementById('pdfProgress');
+    const confirmBtn = document.getElementById('pdfConfirmBtn');
+    progress.classList.add('show');
+    confirmBtn.disabled = true;
+
+    // 从 iframe 拿到渲染好的简历 DOM
+    const iframe = document.getElementById('preview');
+    const resumeEl = iframe.contentDocument && iframe.contentDocument.querySelector('.resume-page');
+    if (!resumeEl) {
+        document.getElementById('pdfProgressText').textContent = '生成失败，请先等预览加载完成';
+        confirmBtn.disabled = false;
+        return;
+    }
+
+    try {
+        await html2pdf().set({
+            margin: 0,
+            filename,
+            image: { type: 'jpeg', quality: 0.98 },
+            html2canvas: { scale: 2, useCORS: true, logging: false },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        }).from(resumeEl).save();
+        closePDFModal();
+        setStatus('PDF 已保存 ✓');
+    } catch(e) {
+        document.getElementById('pdfProgressText').textContent = '生成失败: ' + e.message;
+        confirmBtn.disabled = false;
+    }
+}
+
+// ── Vercel 推送模态框（纯配置用，由齿轮按钮触发）──
+function showVercelModal() {
+    document.getElementById('ghToken').value  = localStorage.getItem('gh_token')  || '';
+    document.getElementById('ghRepo').value   = localStorage.getItem('gh_repo')   || '';
+    document.getElementById('ghBranch').value = localStorage.getItem('gh_branch') || 'main';
+    document.getElementById('ghPath').value   = localStorage.getItem('gh_path')   || 'index.html';
+    document.getElementById('vercelModal').classList.add('show');
+}
+function closeVercelModal() {
+    document.getElementById('vercelModal').classList.remove('show');
+    document.getElementById('ghProgress').classList.remove('show');
+    document.getElementById('ghConfirmBtn').disabled = false;
+}
+
+// ── 主发布按钮：有配置直接推，否则打开配置弹窗 ──
+async function handleVercelPush() {
+    const hasConfig = localStorage.getItem('gh_token') && localStorage.getItem('gh_repo');
+    if (hasConfig) {
+        const pushBtn = document.getElementById('pushBtn');
+        pushBtn.textContent = '▲ 推送中…';
+        pushBtn.disabled = true;
+        await doPushGitHub(false);
+        pushBtn.textContent = '▲ 发布';
+        pushBtn.disabled = false;
+    } else {
+        showVercelModal();
+    }
+}
+
+async function doPushGitHub(viaModal = true) {
+    let token, repo, branch, path;
+    if (viaModal) {
+        token  = document.getElementById('ghToken').value.trim();
+        repo   = document.getElementById('ghRepo').value.trim();
+        branch = document.getElementById('ghBranch').value.trim() || 'main';
+        path   = document.getElementById('ghPath').value.trim() || 'index.html';
+        if (!token || !repo) { alert('请填写 Token 和仓库名'); return; }
+        // 保存配置到 localStorage
+        localStorage.setItem('gh_token', token);
+        localStorage.setItem('gh_repo', repo);
+        localStorage.setItem('gh_branch', branch);
+        localStorage.setItem('gh_path', path);
+    } else {
+        token  = localStorage.getItem('gh_token');
+        repo   = localStorage.getItem('gh_repo');
+        branch = localStorage.getItem('gh_branch') || 'main';
+        path   = localStorage.getItem('gh_path')   || 'index.html';
+        if (!token || !repo) { setStatus('未配置 GitHub，请先点击 ⚙ 配置'); return; }
+    }
+
+    const progress     = viaModal ? document.getElementById('ghProgress')     : null;
+    const progressText = viaModal ? document.getElementById('ghProgressText') : null;
+    const confirmBtn   = viaModal ? document.getElementById('ghConfirmBtn')   : null;
+    if (viaModal) { progress.classList.add('show'); confirmBtn.disabled = true; }
+
+    const showMsg = (msg) => {
+        if (viaModal && progressText) progressText.textContent = msg;
+        else setStatus(msg);
+    };
+
+    const [owner, repoName] = repo.split('/');
+    const headers = {
+        'Authorization': `token ${token}`,
+        'Accept': 'application/vnd.github.v3+json',
+        'Content-Type': 'application/json'
+    };
+
+    const pushFile = async (filePath, fileContent, commitMsg) => {
+        let sha = null;
+        const getRes = await fetch(`https://api.github.com/repos/${owner}/${repoName}/contents/${filePath}?ref=${branch}`, { headers });
+        if (getRes.ok) { sha = (await getRes.json()).sha; }
+        const content = btoa(unescape(encodeURIComponent(fileContent)));
+        const putBody = { message: commitMsg, content, branch, ...(sha ? { sha } : {}) };
+        return fetch(`https://api.github.com/repos/${owner}/${repoName}/contents/${filePath}`, {
+            method: 'PUT', headers, body: JSON.stringify(putBody)
+        });
+    };
+
+    try {
+        showMsg('正在获取文件信息…');
+
+        showMsg('正在推送到 GitHub…');
+        const putRes = await pushFile(path, textarea.value, `Update ${path} via resume editor`);
+
+        if (!putRes.ok) {
+            const err = await putRes.json();
+            showMsg('推送失败: ' + (err.message || putRes.status));
+            if (viaModal && confirmBtn) confirmBtn.disabled = false;
+            return;
+        }
+
+        // 同时上传 editor.html（如果勾选）
+        const pushEditorCb = document.getElementById('pushEditor');
+        if (pushEditorCb && pushEditorCb.checked) {
+            showMsg('正在推送 editor.html…');
+            const editorContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const editorRes = await pushFile('editor.html', editorContent, 'Update editor.html via resume editor');
+            if (!editorRes.ok) {
+                const err2 = await editorRes.json();
+                showMsg('editor.html 推送失败: ' + (err2.message || editorRes.status));
+                if (viaModal && confirmBtn) confirmBtn.disabled = false;
+                return;
+            }
+        }
+
+        showMsg('推送成功！Vercel 正在部署…');
+        setStatus('已推送 GitHub，Vercel 部署中 ✓');
+        if (viaModal) setTimeout(closeVercelModal, 2000);
+    } catch(e) {
+        showMsg('网络错误: ' + e.message);
+        if (viaModal && confirmBtn) confirmBtn.disabled = false;
+    }
+}
+
+function setStatus(msg) {
+    document.getElementById('status').textContent = msg;
+}
+
+// ── 拖拽分割线（代码/预览之间）──
+const divider = document.getElementById('divider');
+const editorPane = document.getElementById('editorPane');
+let dragging = false;
+
+divider.addEventListener('mousedown', (e) => {
+    dragging = true;
+    divider.classList.add('dragging');
+    e.preventDefault();
+});
+
+// ── 拖拽分割线2（可视化/代码之间）──
+const divider2 = document.getElementById('divider2');
+const visualPane = document.getElementById('visualPane');
+let dragging2 = false;
+
+divider2.addEventListener('mousedown', (e) => {
+    dragging2 = true;
+    divider2.classList.add('dragging');
+    e.preventDefault();
+});
+
+document.addEventListener('mousemove', (e) => {
+    const rect = document.querySelector('.workspace').getBoundingClientRect();
+    if (dragging) {
+        // divider1: between code and preview
+        // x relative to workspace minus visual pane width
+        const visualW = visualPane.offsetWidth + 4;
+        const w = Math.max(240, Math.min(e.clientX - rect.left - visualW - 4, rect.width - visualW - 300));
+        editorPane.style.width = w + 'px';
+    }
+    if (dragging2) {
+        const w = Math.max(180, Math.min(e.clientX - rect.left, rect.width - 500));
+        visualPane.style.width = w + 'px';
+    }
+});
+document.addEventListener('mouseup', () => {
+    if (dragging) { dragging = false; divider.classList.remove('dragging'); }
+    if (dragging2) { dragging2 = false; divider2.classList.remove('dragging'); }
+});
+
+// 初始缩放
+setScale(0.6);
+</script>
+
+<!-- ── PDF 导出模态框 ── -->
+<div class="modal-overlay" id="pdfModal">
+    <div class="modal">
+        <h2>保存简历为 PDF</h2>
+        <label>文件名</label>
+        <input id="pdfFilename" type="text" value="简历_阿依比可.pdf">
+        <div class="modal-progress" id="pdfProgress">
+            <div class="spinner"></div>
+            <span id="pdfProgressText">正在生成 PDF，请稍候…</span>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-warn" onclick="closePDFModal()">取消</button>
+            <button class="btn btn-success" id="pdfConfirmBtn" onclick="doExportPDF()">生成并保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- ── Vercel 推送模态框 ── -->
+<div class="modal-overlay show" id="vercelModal">
+    <div class="modal">
+        <h2>推送到 GitHub → Vercel</h2>
+        <label>GitHub Personal Access Token</label>
+        <input id="ghToken" type="password" placeholder="ghp_xxxxxxxxxxxx">
+        <label>仓库（owner/repo）</label>
+        <input id="ghRepo" type="text" placeholder="aybike/resume">
+        <label>分支</label>
+        <input id="ghBranch" type="text" value="main">
+        <label>文件路径</label>
+        <input id="ghPath" type="text" value="index.html">
+        <div class="modal-hint">
+            Token 需要 <b>repo</b> 权限。推送后 Vercel 将自动触发部署（约 10–30 秒）。<br>
+            配置仅保存在本地浏览器，不会上传。
+        </div>
+        <div class="modal-progress show" id="ghProgress">
+            <div class="spinner"></div>
+            <span id="ghProgressText">正在推送 editor.html…</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:14px;font-size:11px;color:#888;">
+            <input type="checkbox" id="pushEditor" style="width:13px;height:13px;accent-color:#7c5af0;">
+            <label for="pushEditor" style="cursor:pointer;text-transform:none;font-size:11px;color:#888;letter-spacing:0;margin:0;">同时上传编辑器 (editor.html) 到 Vercel</label>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-warn" onclick="closeVercelModal()">取消</button>
+            <button class="btn btn-danger" id="ghConfirmBtn" onclick="doPushGitHub(true)" disabled="">推送</button>
+        </div>
+    </div>
+</div>
+
+
+
+</body></html>
