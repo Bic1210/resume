@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简历 - 阿依比可·宽尼西白克</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;700;900&display=swap');
+
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .resume-page {
+            width: 210mm;
+            min-height: 297mm;
+            background: #ffffff;
+            padding: 13mm 18mm;
+            margin: 0 auto;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .name {
+            font-size: 26px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            margin-bottom: 7px;
+            color: #1a1a1a;
+            text-transform: uppercase;
+        }
+
+        .contact-info {
+            font-size: 11px;
+            color: #4a5568;
+            margin-bottom: 5px;
+        }
+
+        .sub-info {
+            font-size: 10px;
+            color: #718096;
+            letter-spacing: 0.5px;
+        }
+
+        .section-title {
+            font-size: 13px;
+            font-weight: 900;
+            color: #1a202c;
+            display: flex;
+            align-items: center;
+            margin-top: 15px;
+            margin-bottom: 8px;
+            border-bottom: 1.5px solid #edf2f7;
+            padding-bottom: 4px;
+            text-transform: uppercase;
+        }
+
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 2px;
+        }
+
+        .item-name {
+            font-size: 12px;
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        .item-sub {
+            font-size: 11px;
+            font-weight: 400;
+            color: #718096;
+        }
+
+        .item-date {
+            font-size: 10px;
+            color: #a0aec0;
+            font-weight: 500;
+            white-space: nowrap;
+            margin-left: 8px;
+        }
+
+        .bullet-list {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 7px 0;
+        }
+
+        .bullet-list li {
+            position: relative;
+            padding-left: 14px;
+            font-size: 10.5px;
+            color: #4a5568;
+            line-height: 1.55;
+            margin-bottom: 2px;
+        }
+
+        .bullet-list li::before {
+            content: "•";
+            position: absolute;
+            left: 0;
+            color: #3182ce;
+        }
+
+        .tag {
+            font-size: 8.5px;
+            background: #ebf8ff;
+            color: #2b6cb0;
+            padding: 1px 5px;
+            border-radius: 3px;
+            margin-left: 5px;
+            font-weight: 600;
+            vertical-align: middle;
+        }
+
+        .tag-green { background: #f0fff4; color: #276749; }
+        .tag-purple { background: #faf5ff; color: #6b46c1; }
+        .tag-orange { background: #fffaf0; color: #c05621; }
+
+        .skill-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px 20px;
+        }
+
+        .skill-item { margin-bottom: 4px; }
+
+        .skill-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 2px;
+        }
+
+        .skill-values {
+            font-size: 10px;
+            color: #718096;
+            line-height: 1.5;
+        }
+
+        .award-banner {
+            background: #f7fafc;
+            padding: 7px 12px;
+            border-radius: 4px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-top: 6px;
+        }
+
+        .award-text {
+            font-size: 10px;
+            color: #2d3748;
+            font-weight: 600;
+        }
+
+        b { color: #2d3748; }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .resume-page {
+                box-shadow: none;
+                margin: 0;
+                width: 210mm;
+                padding: 10mm 15mm;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="resume-page">
+
+    <div class="header">
+        <div style="display:flex; align-items:flex-start; gap:16px;">
+            <div style="flex:1; text-align:center;">
+                <div class="name">阿依比可·宽尼西白克</div>
+                <div class="contact-info">
+                    (+86) 166-0189-6058 &nbsp;|&nbsp; aybk03@outlook.com &nbsp;|&nbsp; 上海交通大学 (SJTU) &nbsp;|&nbsp; GitHub: aybike
+                </div>
+                <div class="sub-info">
+                    工业设计 · 2027届本科 &nbsp;|&nbsp; AI应用开发 · 全栈工程 · 交互设计 跨学科背景
+                </div>
+            </div>
+            <img class="resume-photo" src="" style="width:70px;height:88px;border-radius:3px;object-fit:cover;flex-shrink:0;display:none;" />
+        </div>
+    </div>
+
+    <section>
+        <div class="section-title">教育背景</div>
+        <div class="item-header">
+            <span class="item-name">上海交通大学 (SJTU) <span class="item-sub">| 工业设计 本科</span></span>
+            <span class="item-date">2022.09 – 至今</span>
+        </div>
+        <ul class="bullet-list">
+            <li>核心课程：设计心理学、信息架构、产品调研与设计、Python编程、人机交互。</li>
+        </ul>
+        <div class="item-header">
+            <span class="item-name">新加坡科技设计大学 (SUTD) <span class="item-sub">| 交换生</span></span>
+            <span class="item-date">2025.09 – 2026.01</span>
+        </div>
+        <ul class="bullet-list">
+            <li>全英文跨文化学术协作；在陈笃生医院完成医疗系统实地调研与原型开发。</li>
+            <li>参加新加坡2025 Hackathon，48小时内完成从痛点定义到完整原型的极速迭代交付。</li>
+        </ul>
+    </section>
+
+    <section>
+        <div class="section-title">核心项目经历</div>
+
+        <div class="item-header">
+            <span class="item-name">
+                心立方 (MindCube)：大模型驱动的 CBT 辅助全栈应用
+                <span class="tag">全栈 / AI</span><span class="tag tag-green">语音交互</span>
+            </span>
+            <span class="item-date">2025.09 – 至今</span>
+        </div>
+        <ul class="bullet-list">
+            <li><b>Multi-Agent 编排：</b>构建 6 个专用 Agent 集群覆盖 CBT 完整干预流程（情绪识别 / 认知重构 / 危机预警），通过 Prompt Engineering 精细调优，约束 LLM 在临床框架内执行结构化任务。</li>
+            <li><b>全栈链路：</b>Figma → React 精准还原；FastAPI + WebSocket 实现多 Agent 并发调度下的低延迟实时响应；设计原创「情绪同步率」算法将 AI 干预效果转化为可量化临床指标。</li>
+        </ul>
+
+        <div class="item-header">
+            <span class="item-name">
+                数据科学课程知识图谱 · 教辅智能体
+                <span class="tag">LLM 评测</span><span class="tag tag-green">Prompt 工程</span><span class="tag tag-purple">知识图谱</span>
+            </span>
+            <span class="item-date">2026.03 – 至今（导师项目）</span>
+        </div>
+        <ul class="bullet-list">
+            <li><b>LLM 评测：</b>DSE-Rubric 四维评分体系，OpenRouter 接入 13 个模型跑 288 条测试用例，Claude + GPT-4o 双评分器，Promptfoo 在线对比看板，输出模型选优报告。</li>
+            <li><b>Prompt 工程：</b>设计知识抽取 Prompt 迭代优化，对 25 本书批量抽取知识点，处理跨书重复实体归并，输出节点+关系结构化 JSON。</li>
+            <li><b>系统搭建：</b>Neo4j + FastAPI + React/Cytoscape.js，打通书籍上传→语料库→知识图谱→教师审核完整 pipeline。</li>
+        </ul>
+
+        <div class="item-header">
+            <span class="item-name">
+                ZKredit：隐私保护信用评估系统
+                <span class="tag">黑客松 · 48h</span>
+            </span>
+            <span class="item-date">2025.11（新加坡 Hackathon）</span>
+        </div>
+        <ul class="bullet-list">
+            <li>零知识证明（Noir）+ Hedera 区块链 + Groq AI 信用决策；三 Agent 协作架构（Worker / Credit / Remittance），Next.js 前端 + Node.js 后端，48 小时完整交付。</li>
+        </ul>
+
+        <div class="item-header">
+            <span class="item-name">
+                JawDrop：鼻饲管置入实时视觉引导系统
+                <span class="tag">医疗科技</span>
+            </span>
+            <span class="item-date">2025.09 – 2025.12</span>
+        </div>
+        <ul class="bullet-list">
+            <li>React 移动端 App 实现实时数据可视化与警报交互；打通可视化护口器硬件与 App 通信，解决临床护理盲区，于新加坡陈笃生医院完成实地验证。</li>
+        </ul>
+    </section>
+
+    <section>
+        <div class="section-title">实践与研究</div>
+
+        <div class="item-header">
+            <span class="item-name">
+                Lizo · AI 治愈系陪伴机器人
+                <span class="tag tag-purple">语音交互</span><span class="tag tag-orange">硬件 / IoT</span><span class="tag">PRP 项目</span>
+            </span>
+            <span class="item-date">2025.12 – 至今</span>
+        </div>
+        <ul class="bullet-list">
+            <li><b>语音交互链路：</b>树莓派4B 运行 Python 后端，实现「Whisper 语音识别 → LLM 对话 → edge-tts 语音合成」端到端完整链路。</li>
+            <li><b>双核架构：</b>树莓派（AI 大脑）+ Arduino（硬件控制）串口通信联动，Python 后端五模块分层设计，TypeScript/React 前端 Web 控制面板。</li>
+            <li><b>情绪记忆：</b>SQLite 跨会话记录情绪状态，每日自动生成 AI 陪伴日记，Flask API 对外提供数据服务。</li>
+        </ul>
+
+        <div class="item-header">
+            <span class="item-name">上海交大 PRP 大学生参与研究计划 <span class="item-sub">| 研究助理</span></span>
+            <span class="item-date">2024.03 – 2024.12</span>
+        </div>
+        <ul class="bullet-list">
+            <li>固化废弃土力学性能研究；Python 数据统计分析与实验方案优化。</li>
+        </ul>
+
+        <div class="item-header">
+            <span class="item-name">上海交大学生活动中心健身房 <span class="item-sub">| 运营负责人</span></span>
+            <span class="item-date">2024.09 – 至今</span>
+        </div>
+        <ul class="bullet-list">
+            <li>负责场馆日常管理与品牌招募宣传，提升学生参与度与社群活跃度。</li>
+        </ul>
+    </section>
+
+    <section>
+        <div class="section-title">技能</div>
+        <div class="skill-grid">
+            <div class="skill-item">
+                <div class="skill-label">AI / 大模型</div>
+                <div class="skill-values">LLM API 集成、Multi-Agent 编排、Prompt Engineering、RAG、OpenRouter、LLM-as-a-Judge 评测、Harness 评测框架</div>
+            </div>
+            <div class="skill-item">
+                <div class="skill-label">前端 / 全栈</div>
+                <div class="skill-values">React.js、TypeScript、Next.js、FastAPI、Flask、WebSocket、SQLite、Node.js、微信小程序</div>
+            </div>
+            <div class="skill-item">
+                <div class="skill-label">硬件 / 语音</div>
+                <div class="skill-values">树莓派4B、Arduino、串口通信、Whisper 语音识别、edge-tts 语音合成、IoT 原型开发</div>
+            </div>
+            <div class="skill-item">
+                <div class="skill-label">设计工具 / 其他</div>
+                <div class="skill-values">Figma、Rhino、KeyShot、Unity、Neo4j、Supabase、Promptfoo、飞书 OpenClaw（重度用户）、Hermas、Git</div>
+            </div>
+        </div>
+        <div class="award-banner">
+            <span class="award-text">🏆 全国大学生数学建模竞赛（三等奖）</span>
+            <span class="award-text">🏆 EOVS 高校产品策略竞赛（三等奖）</span>
+            <span class="award-text">🌏 CET-6 | 全英文学术协作 | X / Discord / Reddit 海外运营视野</span>
+        </div>
+    </section>
+
+    <section>
+        <div class="section-title">个人总结</div>
+        <p style="font-size: 10.5px; color: #718096; line-height: 1.6; font-style: italic; margin-top: 4px;">
+            工业设计背景 + AI 工程实践的跨学科组合。独立完成从产品定义、交互设计到前后端全栈开发的完整链路；具备 Multi-Agent 编排、语音交互系统、LLM 评测体系的真实项目经验。熟练使用飞书 OpenClaw 与 Hermas，日常重度参与 AI 工具生态。相信设计的价值在于让技术真正服务于人。
+        </p>
+    </section>
+
+</div>
+</body>
+</html>
